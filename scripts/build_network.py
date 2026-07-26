@@ -60,7 +60,7 @@ NATIONAL_RAIL_LINES = {
     "great-northern": {
         "name": "Great Northern",
         "source": "https://www.greatnorthernrail.com/travel-information/onboard-travel/bringing-a-bike",
-        "summary": "No reservation. Carried free, subject to space.",
+        "summary": "No reservation. Carried free, subject to space. Not permitted between Drayton Park and Moorgate.",
     },
     "heathrow-express": {
         "name": "Heathrow Express",
@@ -134,6 +134,11 @@ TFL_ALLOWED_GROUPS = {
         {"Oakwood", "Cockfosters"},
         {"Barons Court", "Hammersmith", "Turnham Green", "Acton Town", "South Ealing", "Northfields", "Boston Manor", "Osterley", "Hounslow East", "Hounslow Central", "Hounslow West", "Ealing Common", "North Ealing", "Park Royal", "Alperton", "Sudbury Town", "Sudbury Hill", "South Harrow", "Rayners Lane", "Eastcote", "Ruislip Manor", "Ruislip", "Ickenham", "Hillingdon", "Uxbridge"},
     ],
+}
+
+# Full-size bikes are not allowed between either endpoint of these sections.
+NATIONAL_RAIL_EXCLUDED_SECTIONS = {
+    "great-northern": [("Drayton Park", "Moorgate")],
 }
 
 
@@ -290,6 +295,29 @@ def allowed_tfl_pair(line_id: str, first: str, second: str) -> bool:
     return any(first in group and second in group for group in TFL_ALLOWED_GROUPS[line_id])
 
 
+def allowed_national_rail_runs(line_id: str, route_stations: list[dict[str, Any] | None]) -> list[tuple[int, int]]:
+    """Return inclusive station-index runs outside line-specific bike bans."""
+    excluded_pairs: set[int] = set()
+    names = [station_name(station["name"]) if station else "" for station in route_stations]
+    for first, second in NATIONAL_RAIL_EXCLUDED_SECTIONS.get(line_id, []):
+        if first not in names or second not in names:
+            continue
+        start, end = sorted((names.index(first), names.index(second)))
+        excluded_pairs.update(range(start, end))
+
+    runs: list[tuple[int, int]] = []
+    start = 0
+    for index in range(len(route_stations) - 1):
+        if index not in excluded_pairs:
+            continue
+        if index > start:
+            runs.append((start, index))
+        start = index + 1
+    if start < len(route_stations) - 1:
+        runs.append((start, len(route_stations) - 1))
+    return runs
+
+
 def feature(line_id: str, route_name: str, coordinates: list[list[float]], station_ids: Iterable[str]) -> dict[str, Any]:
     return {
         "type": "Feature",
@@ -391,20 +419,47 @@ def build_line(line_id: str) -> tuple[list[dict[str, Any]], dict[str, dict[str, 
             continue
 
         for path in paths:
-            for coordinates in clipped_paths(path):
-                rounded = [[round(point[0], 5), round(point[1], 5)] for point in coordinates]
-                key = json.dumps([line_id, rounded], separators=(",", ":"))
-                if key in seen:
+            path_runs = [(path, station_ids)]
+            if line_id in NATIONAL_RAIL_EXCLUDED_SECTIONS:
+                available = [(index, station) for index, station in enumerate(route_stations) if station]
+                if len(available) < 2:
                     continue
-                seen.add(key)
-                local_station_ids = [
-                    station_id
-                    for station_id in station_ids
-                    if station_id in stations and in_bounds([stations[station_id]["lon"], stations[station_id]["lat"]])
+                first_station = available[0][1]
+                if distance_squared(path[0], [first_station["lon"], first_station["lat"]]) > distance_squared(path[-1], [first_station["lon"], first_station["lat"]]):
+                    path = list(reversed(path))
+                nearest = [
+                    min(range(len(path)), key=lambda point_index: distance_squared(path[point_index], [station["lon"], station["lat"]]))
+                    if station
+                    else None
+                    for station in route_stations
                 ]
-                features.append(feature(line_id, route["name"], coordinates, local_station_ids))
-                for station_id in local_station_ids:
-                    used_stations[station_id] = stations[station_id]
+                path_runs = []
+                for start_index, end_index in allowed_national_rail_runs(line_id, route_stations):
+                    start, end = nearest[start_index], nearest[end_index]
+                    if start is None or end is None:
+                        continue
+                    path_runs.append(
+                        (
+                            path[min(start, end) : max(start, end) + 1],
+                            station_ids[start_index : end_index + 1],
+                        )
+                    )
+
+            for allowed_path, allowed_station_ids in path_runs:
+                for coordinates in clipped_paths(allowed_path):
+                    rounded = [[round(point[0], 5), round(point[1], 5)] for point in coordinates]
+                    key = json.dumps([line_id, rounded], separators=(",", ":"))
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    local_station_ids = [
+                        station_id
+                        for station_id in allowed_station_ids
+                        if station_id in stations and in_bounds([stations[station_id]["lon"], stations[station_id]["lat"]])
+                    ]
+                    features.append(feature(line_id, route["name"], coordinates, local_station_ids))
+                    for station_id in local_station_ids:
+                        used_stations[station_id] = stations[station_id]
 
     return features, used_stations
 
