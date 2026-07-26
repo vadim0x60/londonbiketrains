@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="London rail lines where full-size bicycles can travel off-peak without a reservation.">
+    <title>London Bike Trains</title>
+    <link rel="preconnect" href="https://unpkg.com">
+    <link rel="preconnect" href="https://a.basemaps.cartocdn.com">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main>
+      <div id="map" aria-label="Map of off-peak London train lines that accept full-size bikes without advance reservations"></div>
+
+      <section class="map-card" aria-labelledby="page-title">
+        <header>
+          <div class="eyebrow"><span class="bike-mark" aria-hidden="true">↗</span> London by bike + train</div>
+          <h1 id="page-title">Just turn up <br>with your bike.</h1>
+          <p class="intro">Every line shown accepts a full-size bicycle <strong>off-peak</strong> with <strong>no advance cycle reservation</strong>.</p>
+        </header>
+
+        <div class="search-wrap">
+          <label for="station-search">Find a station</label>
+          <div class="search-field">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"></circle><path d="m16 16 4 4"></path></svg>
+            <input id="station-search" type="search" placeholder="e.g. Richmond" autocomplete="off" aria-autocomplete="list" aria-controls="search-results">
+            <button id="clear-search" type="button" aria-label="Clear station search">×</button>
+          </div>
+          <ul id="search-results" class="search-results" role="listbox" hidden></ul>
+        </div>
+
+        <div class="filters" role="group" aria-label="Rail network filter">
+          <button class="filter is-active" type="button" data-filter="all" aria-pressed="true">All lines</button>
+          <button class="filter" type="button" data-filter="national-rail" aria-pressed="false"><span class="dot national"></span>National Rail</button>
+          <button class="filter" type="button" data-filter="tfl" aria-pressed="false"><span class="dot tfl"></span>TfL</button>
+        </div>
+
+        <div id="selection" class="selection" aria-live="polite">
+          <div class="selection-empty">
+            <span class="selection-icon" aria-hidden="true">⌁</span>
+            <div><strong>Select a line or station</strong><br><span>to see who runs it and the bike policy.</span></div>
+          </div>
+        </div>
+
+        <footer>
+          <p>Space is never guaranteed. Staff may refuse a bike on a busy train. Check disruption before leaving.</p>
+          <button id="about-button" class="text-button" type="button">About this map <span aria-hidden="true">↗</span></button>
+        </footer>
+      </section>
+
+      <div class="map-key" aria-label="Map legend">
+        <span><i class="key-line rail"></i> National Rail</span>
+        <span><i class="key-line tfl"></i> TfL permitted section</span>
+        <span class="key-note">Nothing else is shown</span>
+      </div>
+
+      <button id="locate" class="map-action" type="button" aria-label="Show my location" title="Show my location">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><circle cx="12" cy="12" r="8"></circle><path d="M12 2V5M12 19v3M2 12h3M19 12h3"></path></svg>
+      </button>
+    </main>
+
+    <dialog id="about-dialog">
+      <button class="dialog-close" type="button" aria-label="Close">×</button>
+      <div class="dialog-mark" aria-hidden="true">↗</div>
+      <p class="eyebrow">A deliberately opinionated map</p>
+      <h2>Only useful lines make the cut.</h2>
+      <p>This is an off-peak map for standard, non-folding bicycles. A service is included only when you can arrive without having reserved a cycle space in advance.</p>
+      <p>Deep-level Tube sections, trams, Stansted Express, reservation-only intercity services and other no-bike routes are omitted rather than drawn as visual noise.</p>
+      <p>Rail geometry and stations come from the <a href="https://api.tfl.gov.uk" target="_blank" rel="noreferrer">TfL Unified API</a>. Policies link to the relevant operator. Data rebuilt <span id="data-date"></span>.</p>
+      <p class="small-print">Always follow staff instructions. Rail replacement buses normally do not carry full-size bicycles.</p>
+    </dialog>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="data/network.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
